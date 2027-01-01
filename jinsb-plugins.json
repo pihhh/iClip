@@ -1,0 +1,81 @@
+{
+ "name": "iClip",
+ "description": "键盘上的剪贴板图标，以及自动允许粘贴。",
+ "packages": [
+  {
+   "id": "com.pihhh.autopaste",
+   "name": "自动允许粘贴",
+   "version": "1.1",
+   "author": "pihhh",
+   "description": "出现“允许粘贴”弹窗时，自动点“允许粘贴”。其他弹窗（定位、相机、照片等）一律不碰。",
+   "section": "系统",
+   "prefs": [
+    {
+     "key": "invisible",
+     "title": "不显示弹窗",
+     "kind": "switch",
+     "default": true
+    },
+    {
+     "key": "except",
+     "title": "例外App（用逗号隔开）",
+     "kind": "text",
+     "default": ""
+    },
+    {
+     "kind": "note",
+     "title": "弹窗里出现这些名字时不自动点，由你自己决定。建议填上密码管理和银行类App的名字。"
+    }
+   ],
+   "script": "// AutoPaste - presses \"Allow Paste\" in iOS's paste prompt, and touches no other alert.\n// The prompt is an alert that SpringBoard shows. Its button is found by its exact system label, so that the\n// \"Don't Allow\" button or another permission's \"Allow\" can never match.\nconst LABELS = [\"允许粘贴\", \"允許貼上\", \"Allow Paste\", \"Autoriser le collage\", \"Autoriser l’action Coller\"];\n\nfunction text(v) { return v === null || v === undefined ? \"\" : String(v).trim(); }\n\nfunction allowAction(alert) {\n  for (const action of alert.actions() || []) if (LABELS.includes(text(action.title()))) return action;\n  return null;\n}\n\nfunction excepted(alert) {\n  const shown = (text(alert.title()) + \" \" + text(alert.message())).toLowerCase();\n  return text(pref(\"except\")).split(/[,，、;；\\n]/).map(s => s.trim().toLowerCase()).some(s => s && shown.includes(s));\n}\n\n// What UIKit does for a tap on the button: closes the alert and runs the button's handler.\nfunction press(alert, action) {\n  if (alert.respondsToSelector_(\"_dismissWithAction:\")) { alert.call(\"_dismissWithAction:\", action); return true; }\n  const long = \"_dismissAnimated:triggeringAction:triggeredByPopoverDimmingView:dismissCompletion:\";\n  if (alert.respondsToSelector_(long)) { alert.call(long, true, action, false, null); return true; }\n  return false;\n}\n\n// The whole prompt with its dimming, so that nothing of it is drawn.\nfunction curtain(alert) {\n  const c = alert.presentationController(), v = c ? c.containerView() : null;\n  return v || alert.view();\n}\nfunction reveal(view) { if (view) try { view.setHidden_(false); } catch (e) { log(\"reveal: \" + e); } }\n\nlet hidden = null;                                        // the view that is hidden now\nfunction ours(alert) { return allowAction(alert) !== null && !excepted(alert); }\n\n// Before the first frame: hide it. Whatever fails later, the prompt is shown again, so that it can be answered by hand.\nconst ok1 = hook(\"UIAlertController\", \"viewWillAppear:\", (self, orig, animated) => {\n  orig();\n  if (!pref(\"invisible\") || !ours(self)) return;\n  const view = curtain(self);\n  // SpringBoard itself shows it again after 1.5 s (nil = NO), also if jinsb is closed in this moment.\n  view.call(\"performSelector:withObject:afterDelay:\", \"setHidden:\", null, 1.5);\n  view.setHidden_(true); hidden = view;\n  after(1.5, () => { if (hidden === view) hidden = null; });\n});\n\nconst ok2 = hook(\"UIAlertController\", \"viewDidAppear:\", (self, orig, animated) => {\n  orig();\n  if (!allowAction(self)) return;\n  const view = hidden;\n  if (excepted(self)) { log(\"paste prompt left alone (exception)\"); return; }\n  // not inside the callback: UIKit is still finishing the presentation\n  after(0.02, () => {\n    let done = false;\n    try { done = self.isBeingDismissed() || press(self, allowAction(self)); } catch (e) { log(\"press: \" + e); }\n    if (!done) reveal(view);\n    log(done ? \"paste allowed\" : \"the button could not be pressed: the prompt is shown\");\n  });\n});\nlog(ok1 && ok2 ? \"ready\" : \"the alert could not be hooked\");\n"
+  },
+  {
+   "id": "com.pihhh.clipkey",
+   "name": "键盘剪贴板图标",
+   "version": "1.0",
+   "author": "pihhh",
+   "description": "键盘弹出时，在键盘底部显示一个剪贴板图标，点一下就打开 ClipLog 的拷贝记录，不用上滑。需要先打开 jinsb 自带的 ClipLog，并把它的“上滑打开”设为“在右边缘”。",
+   "section": "系统",
+   "prefs": [
+    {
+     "key": "x",
+     "title": "左右位置（%）",
+     "kind": "slider",
+     "default": 50,
+     "min": 5,
+     "max": 95,
+     "step": 1
+    },
+    {
+     "key": "y",
+     "title": "离屏幕底部（pt）",
+     "kind": "slider",
+     "default": 46,
+     "min": 24,
+     "max": 380,
+     "step": 2
+    },
+    {
+     "key": "size",
+     "title": "图标大小（pt）",
+     "kind": "slider",
+     "default": 40,
+     "min": 30,
+     "max": 60,
+     "step": 2
+    },
+    {
+     "key": "noswipe",
+     "title": "关掉右边缘的上滑",
+     "kind": "switch",
+     "default": true
+    },
+    {
+     "kind": "note",
+     "title": "图标挡住按键时，用前两项挪开。横屏和锁屏时不显示。"
+    }
+   ],
+   "script": "// ClipKey - an icon on the keyboard that opens the list of ClipLog (part of jinsb, by 34306).\n// The list, its history and the pasting are ClipLog's. This only adds a small window with a button above the keyboard,\n// and the button sends ClipLog's panel the message its own edge swipe sends (cl_swiped:).\nconst TAG = 0x434C47;                                     // ClipLog's windows\nconst app = cls(\"UIApplication\").sharedApplication();\nlet win = null, button = null, shown = false, strips = [], said = \"\";\n\nfunction say(what) { if (what !== said) { said = what; log(what); } }\nfunction num(key, other) { const n = Number(pref(key)); return n > 0 ? n : other; }\n\nfunction scene() { return app.windowSceneManager().activeDisplayWindowScene(); }\n\n// The keyboard is up, upright, and the phone is not locked (the history must not open from the lock screen).\nfunction wanted(s) {\n  if (!s || Number(app.activeInterfaceOrientation()) !== 1) return false;\n  const screen = s.screen(), b = screen.bounds();\n  const keyboard = app.systemUIScenesCoordinator().inputUISceneController();\n  if (!keyboard || !keyboard.call(\"pointInScreenFixedCoordinateSpace:isInsideKeyboardContentOnDisplay:\", [b[2] / 2, b[3] - 110], screen.displayIdentity())) return false;\n  return !cls(\"SBLockScreenManager\").sharedInstance().isUILocked();\n}\n\nfunction place(s) {\n  const b = s.screen().bounds(), d = num(\"size\", 40);\n  const x = Math.min(b[2] - d, Math.max(0, b[2] * num(\"x\", 50) / 100 - d / 2)), y = b[3] - num(\"y\", 46) - d / 2;\n  win.setFrame_([Math.round(x), Math.round(Math.min(b[3] - d, y)), d, d]);\n  button.setFrame_([0, 0, d, d]);\n}\n\nfunction build(s) {\n  const panels = views(\"CLPanel\");\n  if (!panels.length) { say(\"ClipLog is off, or its swipe is set to Off: no list to open\"); return false; }\n  win = cls(\"UIWindow\").alloc().call(\"initWithWindowScene:\", s);\n  whenGone(win, \"setHidden:\", 1);                         // no dead icon stays if jinsb is closed\n  win.setWindowLevel_(1100);                              // above the keyboard, below ClipLog's list (1101)\n  win.setBackgroundColor_(cls(\"UIColor\").clearColor());\n  button = cls(\"UIButton\").call(\"buttonWithType:\", 1);\n  button.call(\"setImage:forState:\", cls(\"UIImage\").call(\"systemImageNamed:\", \"doc.on.clipboard\"), 0);\n  button.setTintColor_(cls(\"UIColor\").systemGrayColor()); // readable on a light and on a dark keyboard\n  button.setAccessibilityLabel_(\"剪贴板记录\");\n  button.call(\"addTarget:action:forControlEvents:\", panels[panels.length - 1], \"cl_swiped:\", 64);\n  win.addSubview_(button);\n  say(\"icon ready\");\n  return true;\n}\n\n// ClipLog's strip at the edge of the screen: narrow, and without the list in it.\nfunction findStrips() {\n  strips = [];\n  for (const w of cls(\"UIWindow\").call(\"allWindowsIncludingInternalWindows:onlyVisibleWindows:\", true, false)) {\n    if (Number(w.tag()) !== TAG) continue;\n    const f = w.frame(); if (Math.min(f[2], f[3]) <= 20) strips.push(w);\n  }\n}\nfunction setStrips(hidden) { for (const w of strips) if (w.isHidden() !== hidden) w.setHidden_(hidden); }\n\nfunction hide() { if (shown) { win.setHidden_(true); shown = false; } }\n\nfunction tick() {\n  const s = scene(), up = wanted(s);\n  if (!up) { hide(); return; }\n  if (shown) return;\n  if (!win && !build(s)) return;\n  if (String(win.windowScene()) !== String(s)) win.setWindowScene_(s);      // the iPhone Duo's other display\n  place(s); win.setHidden_(false); shown = true;\n  if (pref(\"noswipe\")) { findStrips(); setStrips(true); }\n}\n// A failure is logged once and does not stop the next look.\nfunction safely(fn) { try { fn(); } catch (e) { say(\"error: \" + e); } }\n\nlet on = true;\nevery(0.4, () => { if (on) safely(tick); });\nafter(5, () => safely(() => { if (on && pref(\"noswipe\")) { findStrips(); setStrips(true); } }));    // ClipLog makes its strip after 2 s\nonPrefs(() => safely(() => { if (shown) place(scene()); if (!strips.length) findStrips(); setStrips(!!pref(\"noswipe\")); }));\nonSwitch(state => safely(() => { on = state; if (!on) { hide(); setStrips(false); } }));\n"
+  }
+ ]
+}

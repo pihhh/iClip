@@ -1,0 +1,15 @@
+{
+  "id": "com.pihhh.clipkey",
+  "name": "键盘剪贴板图标",
+  "version": "1.0",
+  "author": "pihhh",
+  "section": "系统",
+  "description": "键盘弹出时，在键盘底部显示一个剪贴板图标，点一下就打开 ClipLog 的拷贝记录，不用上滑。需要先打开 jinsb 自带的 ClipLog，并把它的“上滑打开”设为“在右边缘”。",
+  "prefs": [
+    { "key": "x", "title": "左右位置（%）", "kind": "slider", "default": 50, "min": 5, "max": 95, "step": 1 },
+    { "key": "y", "title": "离屏幕底部（pt）", "kind": "slider", "default": 46, "min": 24, "max": 380, "step": 2 },
+    { "key": "size", "title": "图标大小（pt）", "kind": "slider", "default": 40, "min": 30, "max": 60, "step": 2 },
+    { "key": "noswipe", "title": "关掉右边缘的上滑", "kind": "switch", "default": true },
+    { "kind": "note", "title": "图标挡住按键时，用前两项挪开。横屏和锁屏时不显示。" }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "com.pihhh.autopaste",
+  "name": "自动允许粘贴",
+  "version": "1.1",
+  "author": "pihhh",
+  "section": "系统",
+  "description": "出现“允许粘贴”弹窗时，自动点“允许粘贴”。其他弹窗（定位、相机、照片等）一律不碰。",
+  "prefs": [
+    {
+      "key": "invisible",
+      "title": "不显示弹窗",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "except",
+      "title": "例外App（用逗号隔开）",
+      "kind": "text",
+      "default": ""
+    },
+    {
+      "kind": "note",
+      "title": "弹窗里出现这些名字时不自动点，由你自己决定。建议填上密码管理和银行类App的名字。"
+    }
+  ]
+}
