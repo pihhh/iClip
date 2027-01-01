@@ -181,12 +181,16 @@ const Panel = newClass("JinsbClipKeyPanel", "UIView", {
 // with the same curve. In the app switcher the keyboard stays on the card of its app, and nothing is told of it: there the switcher's
 // own gestures and transitions say when the button has to go, and when it may come back. Nothing asks all the time.
 const WIDTH = 60, HEIGHT = 40, EVENTS = ["UIKeyboardWillShowNotification", "UIKeyboardWillChangeFrameNotification", "UIKeyboardWillHideNotification"];
-let dock = null, button = null, shown = false, icon = 0, placed = "", moves = 0, looks = 0, height = 336, on = true, told = false, swiping = false, switcher = false, leaving = 0;
+let dock = null, button = null, shown = false, icon = 0, placed = "", moves = 0, looks = 0, height = 336, on = true, told = false, swiping = false, switcher = false, leaving = 0, missed = 0, front = null, host = null;
 function make(scene) {                           // once, before the first keyboard: the button then shows without a delay
   if (dock) return; ready(scene);                // (the panel is the button's target)
   dock = cls("UIWindow").alloc().initWithWindowScene_(scene); dock.setWindowLevel_(1100); dock.setTag_(TAG); dock.setBackgroundColor_(color("clearColor")); dock.setHidden_(true);
   button = cls("UIButton").buttonWithType_(1); button.setFrame_([0, 0, WIDTH, HEIGHT]); button.setTintColor_(color("systemGrayColor")); button.setAccessibilityLabel_("剪贴板");
-  button.addTarget_action_forControlEvents_(panel, "ck_button:", 64); dock.addSubview_(button); listen(true);
+  button.addTarget_action_forControlEvents_(panel, "ck_button:", 64); dock.addSubview_(button); draw(); listen(true);
+}
+function draw() {                                // the picture is made before it is needed, and again when its size is changed
+  const points = Number(pref("icon")) || 21; if (points === icon) return; icon = points;
+  button.setImage_forState_(cls("UIImage").systemImageNamed_withConfiguration_("doc.on.clipboard", cls("UIImageSymbolConfiguration").configurationWithPointSize_(points)), 0);
 }
 function listen(on) {
   const center = cls("NSNotificationCenter").defaultCenter(); center.removeObserver_(panel);
@@ -199,11 +203,12 @@ function spot([W, H]) {
 const below = ([x, y, w, h]) => [x, y + height, w, h], fits = ([W, H]) => !!pref("force") || H / W >= 1.9;       // (iPad, iPhone SE: keys down to the edge, no empty strip)
 function appear(scene, size, seconds) {
   make(scene); if (!scene.isEqual_(dock.windowScene())) dock.setWindowScene_(scene);
-  const to = spot(size), points = Number(pref("icon")) || 21;
-  if (points !== icon) { icon = points; button.setImage_forState_(cls("UIImage").systemImageNamed_withConfiguration_("doc.on.clipboard", cls("UIImageSymbolConfiguration").configurationWithPointSize_(points)), 0); }
+  const to = spot(size); draw();
   if (shown) { if (placed !== to.join()) { placed = to.join(); dock.setFrame_(to); } return; }
   shown = true; placed = to.join(); moves++;
-  if (seconds > 0) { if (dock.isHidden()) dock.setFrame_(below(to)); dock.setHidden_(false); slide(dock, to, seconds, 7); } else { dock.setFrame_(to); dock.setHidden_(false); }
+  if (missed) { const late = Date.now() - missed; missed = 0; if (late > 60) log("the button came " + late + " ms after the keyboard"); }
+  // The word of the keyboard is a little late, and the strip at its bottom is the last of it to come: from just below the display, and faster, the button is there with it.
+  if (seconds > 0) { if (dock.isHidden()) dock.setFrame_([to[0], size[1], to[2], to[3]]); dock.setHidden_(false); slide(dock, to, seconds * 0.6, 7); } else { dock.setFrame_(to); dock.setHidden_(false); }
 }
 function vanish(seconds) {
   if (!shown) return; shown = false; const mine = ++moves; if (!(seconds > 0)) { dock.setHidden_(true); return; }
@@ -213,9 +218,12 @@ function heard(note) {                           // the keyboard begins to move
   if (!on) return; const name = String(note.name()), info = note.userInfo() || {}, seconds = Math.min(1, Number(info.UIKeyboardAnimationDurationUserInfoKey) || 0);
   const end = info.UIKeyboardFrameEndUserInfoKey, r = end ? end.CGRectValue() : null;
   if (!told) { told = true; log("the keyboard is heard: " + name + " " + JSON.stringify(r) + " " + seconds + " s"); }
-  looks++; const scene = sceneNow(); if (name === EVENTS[2] || !r || !scene) { vanish(seconds); return; }
+  looks++; const scene = sceneNow(); if (name === EVENTS[2] || !r || !scene) { missed = 0; vanish(seconds); return; }
   const size = sizeOf(scene.screen().bounds()), docked = r[3] >= 180 && Math.abs(r[1] + r[3] - size[1]) <= 12 && r[2] >= size[0] - 24;       // (not: going away, floating, or only the bar of a hardware keyboard)
-  if (!docked || !allowed(size)) { vanish(docked || orientation() !== 1 ? 0 : seconds); return; }
+  if (!docked || !allowed(size)) {
+    if (!docked) missed = 0; else if (name === EVENTS[0]) missed = Date.now();      // (a keyboard came while the button may not: it is made up for as soon as it may)
+    vanish(docked || orientation() !== 1 ? 0 : seconds); return;
+  }
   height = r[3]; appear(scene, size, seconds); lookIn(seconds + 0.4);
 }
 const allowed = size => on && !open && !swiping && !switcher && Date.now() >= leaving && fits(size) && orientation() === 1 && !locked();
@@ -232,12 +240,19 @@ function lookIn(seconds) { const mine = ++looks; after(seconds, () => { if (mine
 
 // The app switcher. 2 is the switcher itself, 1 the Home Screen (Spotlight has a keyboard too), 3 an app.
 const SWITCHER = "SBFluidSwitcherViewController", SEARCH = "SBSpotlightMultiplexingViewController", goal = context => Number(context.toLayoutState().unlockedEnvironmentMode()) === 2;
+function appOf(context) { try { const s = context.toLayoutState(), e = Number(s.unlockedEnvironmentMode()) === 3 ? s.elementWithRole_(1) : null; return e ? String(e.identifier()) : null; } catch (e) { return null; } }
 const watched = (name, selector, fn) => { if (!safe("watch", () => hook(name, selector, (self, orig, ...args) => { const r = orig(); safe(name, () => fn(...args)); return r; }))) log("not watched: " + name + " " + selector); };
-watched(SWITCHER, "handleFluidSwitcherGestureManager:didBeginGesture:", () => { swiping = true; looks++; vanish(0); });
+watched(SWITCHER, "handleFluidSwitcherGestureManager:didBeginGesture:", () => { swiping = true; looks++; if (shown) host = front; vanish(0); });
 watched(SWITCHER, "handleFluidSwitcherGestureManager:didEndGesture:", () => { swiping = false; lookIn(1.2); });      // (given up at once: no transition follows)
-watched(SWITCHER, "layoutStateTransitionCoordinator:transitionDidBeginWithTransitionContext:", (from, context) => { switcher = goal(context); if (switcher) { looks++; vanish(0); } });
+// As soon as it is known where it goes: back in the app that had the keyboard the button need not wait for the end of the movement, which takes about
+// a second to settle. In another app it does: for a moment the keyboard of the one before is still said to be there.
+watched(SWITCHER, "layoutStateTransitionCoordinator:transitionDidBeginWithTransitionContext:", (from, context) => {
+  switcher = goal(context); if (switcher) { looks++; if (shown) host = front; vanish(0); return; }
+  const to = appOf(context); if (!swiping && to && (to === host || missed)) lookIn(0.25);
+});
 watched(SWITCHER, "layoutStateTransitionCoordinator:transitionDidEndWithTransitionContext:", (from, context) => {
-  if (context.isInterrupted()) return; swiping = false; switcher = goal(context); if (switcher) { looks++; vanish(0); } else lookIn(0.05);
+  if (context.isInterrupted()) return; swiping = false; switcher = goal(context); if (switcher) { looks++; vanish(0); return; }
+  front = appOf(context); lookIn(0.05);
 });
 // The search of the Home Screen: pulled down, it takes the keyboard along, and the word that the keyboard hides comes only when
 // all is over, about a second later. So the button goes as soon as the search begins to close, and is back if it stays open after all.
@@ -246,7 +261,7 @@ watched(SEARCH, "viewWillDisappear:", () => closing("view"));
 watched("SBSearchPresenter", "_willDismissSearchAnimated:", () => closing("presenter"));
 watched(SEARCH, "viewWillAppear:", () => { leaving = 0; });
 watched(SEARCH, "viewDidAppear:", () => { leaving = 0; lookIn(0.3); });
-watched(SEARCH, "viewDidDisappear:", () => { leaving = 0; lookIn(1); });       // (an app opened from the search may have shown its keyboard meanwhile)
+watched(SEARCH, "viewDidDisappear:", () => { leaving = 0; lookIn(missed ? 0.02 : 1); });       // (an app opened from the search may have shown its keyboard meanwhile)
 // The lock: the button goes, and comes back if the keyboard is still there.
 for (const name of ["com.apple.springboard.lockstate", "com.apple.springboard.hasBlankedScreen"]) safe("lock", () => onPost(name, () => { if (!dock) return; safe("button", check); lookIn(0.6); }));
 onPrefs(() => { if (dock) safe("button", check); });
@@ -255,7 +270,7 @@ after(0.5, () => safe("button", () => { const scene = sceneNow(); if (scene) { m
 const now = () => safe("pasteboard", () => { seen = board().changeCount(); });
 now(); onPost("com.apple.pasteboard.notify.changed", () => { if (pref("late")) return; look(); lookAgain(seen, 0); });
 onSwitch(state => {
-  on = state; looks++; swiping = switcher = false; leaving = 0; if (on) { now(); if (dock) { listen(true); lookIn(0.3); } return; }
+  on = state; looks++; swiping = switcher = false; leaving = missed = 0; host = front = null; if (on) { now(); if (dock) { listen(true); lookIn(0.3); } return; }
   open = false; shown = false; moves++; if (window) window.setHidden_(true); if (dock) { listen(false); dock.setHidden_(true); }
 });
 
