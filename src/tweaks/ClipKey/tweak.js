@@ -294,64 +294,28 @@ onSwitch(state => {
   open = false; shown = false; moves++; if (window) window.setHidden_(true); if (dock) { listen(false); dock.setHidden_(true); }
 });
 
-// ---- the paste prompt ---- (was the tweak AutoPaste)
-// Presses "Allow Paste" in iOS's paste prompt, and touches no other alert.
-// The prompt is an alert that SpringBoard shows. Its button is found by its exact system label, so that the
-// "Don't Allow" button or another permission's "Allow" can never match.
-const LABELS = ["允许粘贴", "允許貼上", "Allow Paste", "Autoriser le collage", "Autoriser l’action Coller"];
-
-function text(v) { return v === null || v === undefined ? "" : String(v).trim(); }
-
-function allowAction(alert) {
-  for (const action of alert.actions() || []) if (LABELS.includes(text(action.title()))) return action;
-  return null;
+// ---- iOS's paste question ---- (the way of ClipLog in jinsb 2.5)
+// It comes from the process "pasted" as an alert of SpringBoard. It is answered here before it is shown: no alert is made, no
+// button is pressed, and no other question (location, camera, photos) is touched. ClipLog answers only for its own reads; this
+// one answers for every app, except those named in the settings.
+const ANSWERS = { "总是允许": 1, "总是不允许": 0 };      // (the numbers of the buttons. Anything else: the question is shown)
+const text = v => typeof v === "string" ? v.trim() : "";
+function excepted(item) {
+  const names = text(pref("except")).split(/[,，、;；\n]/).map(s => s.trim().toLowerCase()).filter(Boolean); if (!names.length) return false;
+  const words = (text(item.valueForKey_("alertHeader")) + " " + text(item.valueForKey_("alertMessage"))).toLowerCase();
+  return !words.trim() || names.some(s => words.includes(s));       // (who asks cannot be read: then it is shown)
 }
-
-function excepted(alert) {
-  const shown = (text(alert.title()) + " " + text(alert.message())).toLowerCase();
-  return text(pref("except")).split(/[,，、;；\n]/).map(s => s.trim().toLowerCase()).some(s => s && shown.includes(s));
+let showing = false;                             // the question is given back to iOS, because it could not be answered
+function answerTo(item) {                        // or null: it is not ours to answer
+  const answer = ANSWERS[String(pref("allow"))];
+  if (answer === undefined || showing || !item || !item.isKindOfClass_(cls("SBUserNotificationAlert")) || String(item.valueForKey_("alertSource")) !== "pasted") return null;
+  if (excepted(item)) { log("the paste question is shown (exception)"); return null; } return answer;
 }
-
-// What UIKit does for a tap on the button: closes the alert and runs the button's handler.
-function press(alert, action) {
-  if (alert.respondsToSelector_("_dismissWithAction:")) { alert.call("_dismissWithAction:", action); return true; }
-  const long = "_dismissAnimated:triggeringAction:triggeredByPopoverDimmingView:dismissCompletion:";
-  if (alert.respondsToSelector_(long)) { alert.call(long, true, action, false, null); return true; }
-  return false;
-}
-
-// The whole prompt with its dimming, so that nothing of it is drawn.
-function curtain(alert) {
-  const c = alert.presentationController(), v = c ? c.containerView() : null;
-  return v || alert.view();
-}
-function reveal(view) { if (view) try { view.setHidden_(false); } catch (e) { log("reveal: " + e); } }
-
-let hidden = null;                                        // the view that is hidden now
-function ours(alert) { return allowAction(alert) !== null && !excepted(alert); }
-
-// Before the first frame: hide it. Whatever fails later, the prompt is shown again, so that it can be answered by hand.
-const ok1 = safe("paste prompt", () => hook("UIAlertController", "viewWillAppear:", (self, orig, animated) => {
-  orig();
-  if (!pref("allow") || !pref("invisible") || !ours(self)) return;
-  const view = curtain(self);
-  // SpringBoard itself shows it again after 1.5 s (nil = NO), also if jinsb is closed in this moment.
-  view.call("performSelector:withObject:afterDelay:", "setHidden:", null, 1.5);
-  view.setHidden_(true); hidden = view;
-  after(1.5, () => { if (hidden === view) hidden = null; });
-}));
-
-const ok2 = safe("paste prompt", () => hook("UIAlertController", "viewDidAppear:", (self, orig, animated) => {
-  orig();
-  if (!pref("allow") || !allowAction(self)) return;
-  const view = hidden;
-  if (excepted(self)) { log("paste prompt left alone (exception)"); return; }
-  // not inside the callback: UIKit is still finishing the presentation
-  after(0.02, () => {
-    let done = false;
-    try { done = self.isBeingDismissed() || press(self, allowAction(self)); } catch (e) { log("press: " + e); }
-    if (!done) reveal(view);
-    log(done ? "paste allowed" : "the button could not be pressed: the prompt is shown");
+if (!safe("paste question", () => hook("SBAlertItemsController", "activateAlertItem:", (self, orig, item) => {
+  let answer = null; try { answer = answerTo(item); } catch (e) { log("paste question: " + e); }
+  if (answer === null) return orig();
+  after(0, () => {                               // (not while iOS is still setting it up)
+    try { item._sendResponseAndCleanUp_(answer); log(answer ? "the paste was allowed" : "the paste was not allowed"); }
+    catch (e) { log("the paste question could not be answered: " + e); showing = true; try { self.activateAlertItem_(item); } finally { showing = false; } }
   });
-}));
-if (!ok1 || !ok2) log("the paste prompt could not be hooked");
+}))) log("the paste question cannot be answered here");

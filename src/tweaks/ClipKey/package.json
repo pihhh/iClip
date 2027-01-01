@@ -1,10 +1,10 @@
 {
   "id": "com.pihhh.clipkey",
   "name": "键盘剪贴板",
-  "version": "2.7",
+  "version": "2.8",
   "author": "pihhh，基于 34306 的 ClipLog",
   "section": "系统",
-  "description": "剪贴板历史（文字和图片）和常用语，点键盘最底部的按钮打开，不用上滑手势。并自动点“允许粘贴”。",
+  "description": "剪贴板历史（文字和图片）和常用语，点键盘最底部的按钮打开，不用上滑手势。并可控制粘贴权限，不再弹出“允许粘贴”。",
   "prefs": [
     {
       "key": "phrases",
@@ -90,15 +90,14 @@
     },
     {
       "key": "allow",
-      "title": "自动允许粘贴",
-      "kind": "switch",
-      "default": true
-    },
-    {
-      "key": "invisible",
-      "title": "不显示“允许粘贴”弹窗",
-      "kind": "switch",
-      "default": true
+      "title": "App 请求粘贴时",
+      "kind": "choice",
+      "options": [
+        "每次询问",
+        "总是允许",
+        "总是不允许"
+      ],
+      "default": "总是允许"
     },
     {
       "key": "except",
@@ -108,7 +107,7 @@
     },
     {
       "kind": "note",
-      "title": "自动点“允许粘贴”，对所有 App 都有效，App 读剪贴板时不会再问你。弹窗里出现例外名字时不自动点，建议填上密码管理和银行类 App 的名字。其他弹窗（定位、相机、照片等）一律不碰。"
+      "title": "对所有 App 都有效：直接回复系统，不显示弹窗。填在例外里的 App 仍然会询问，建议填上密码管理和银行类 App 的名字。选“总是不允许”时，剪贴板历史也可能存不进新内容。其他弹窗（定位、相机、照片等）一律不碰。"
     },
     {
       "key": "late",
