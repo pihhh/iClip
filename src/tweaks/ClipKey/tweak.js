@@ -71,10 +71,8 @@ function sceneNow() {                            // SpringBoard's scene on the d
   return all.find(s => s.activationState() === 0) || all[0] || null;
 }
 function orientation() { let o = 1; try { o = Number(app().activeInterfaceOrientation()); } catch (e) { } return o >= 1 && o <= 4 ? o : 1; }
-const missing = new Set();
-function ask(what, fn, otherwise) { try { return fn(); } catch (e) { if (!missing.has(what)) { missing.add(what); log(what + " is not known here: " + e); } return otherwise; } }
-const locked = () => ask("the lock", () => !!cls("SBLockScreenManager").sharedInstance().isUILocked(), false);
-const lit = () => ask("the backlight", () => !!cls("SBBacklightController").sharedInstance().screenIsOn(), true);
+let lockSaid = false;
+function locked() { try { return !!cls("SBLockScreenManager").sharedInstance().isUILocked(); } catch (e) { if (!lockSaid) { lockSaid = true; log("the lock is not known here: " + e); } return false; } }
 // A window made here does not turn with the interface: its frame is that of the upright display.
 function fixed([x, y, w, h], s, o) {
   const dx = x + w / 2 - s[0] / 2, dy = y + h / 2 - s[1] / 2, side = o >= 3, [cx, cy] = o === 2 ? [-dx, -dy] : o === 3 ? [-dy, dx] : o === 4 ? [dy, -dx] : [dx, dy], [W, H] = side ? [s[1], s[0]] : s, [a, b] = side ? [h, w] : [w, h];
@@ -91,8 +89,8 @@ function lay() {                                 // the panel in its window, tur
   const [W, H] = measure(), side = turned >= 3, angle = [0, 0, Math.PI, Math.PI / 2, -Math.PI / 2][turned], c = Math.cos(angle), s = Math.sin(angle);
   panel.setTransform_([1, 0, 0, 1, 0, 0]); panel.setBounds_([0, 0, W, H]); panel.setCenter_(side ? [H / 2, W / 2] : [W / 2, H / 2]); panel.setTransform_([c, s, -s, c, 0, 0]);
 }
-function slide(frame, seconds) { const V = cls("UIView"); V.beginAnimations_context_(null, null); V.setAnimationDuration_(seconds); window.setFrame_(frame); V.commitAnimations(); }
-function close() { if (!open) return; open = false; slide(place(false), 0.25); after(0.3, () => { if (!open) window.setHidden_(true); }); }
+function slide(w, frame, seconds, curve) { const V = cls("UIView"); V.beginAnimations_context_(null, null); V.setAnimationDuration_(seconds); V.setAnimationCurve_(curve); w.setFrame_(frame); V.commitAnimations(); }       // (curve 7: that of the keyboard)
+function close() { if (!open) return; open = false; slide(window, place(false), 0.25, 0); after(0.3, () => { if (open) return; window.setHidden_(true); safe("button", check); }); }
 function watch(mine) {                           // while it is open the phone may be turned, or locked
   after(0.4, () => {
     if (!open || mine !== turn) return;
@@ -123,7 +121,7 @@ function show() {
   if (open) { close(); return; } if (locked()) return;
   look(); const scene = sceneNow(); if (!scene) { log("no scene for the panel"); return; } ready(scene);
   screen = sizeOf(scene.screen().bounds()); turned = orientation(); if (!scene.isEqual_(window.windowScene())) window.setWindowScene_(scene);
-  window.setFrame_(place(false)); lay(); table.reloadData(); window.setHidden_(false); open = true; watch(++turn); slide(place(true), 0.3);
+  window.setFrame_(place(false)); lay(); table.reloadData(); window.setHidden_(false); open = true; watch(++turn); slide(window, place(true), 0.3, 0); vanish(0);
 }
 
 // ---- an entry is chosen ----
@@ -155,7 +153,7 @@ const act = fn => callback(() => { const at = swiped; swiped = null; if (at && e
 const remove = act(([section, row, e]) => { entries(section).splice(row, 1); drop(e); }), star = act(([section, row, e]) => { entries(section).splice(row, 1); entries(section ? 0 : 1).unshift(e); });
 
 const Panel = newClass("JinsbClipKeyPanel", "UIView", {
-  "ck_close:": ["v24@0:8@16", () => safe("panel", close)], "ck_button:": ["v24@0:8@16", () => safe("panel", show)],
+  "ck_close:": ["v24@0:8@16", () => safe("panel", close)], "ck_button:": ["v24@0:8@16", () => safe("panel", show)], "ck_keyboard:": ["v24@0:8@16", (self, orig, note) => safe("keyboard", () => heard(note))],
   "numberOfSectionsInTableView:": ["q24@0:8@16", () => 2], "tableView:numberOfRowsInSection:": ["q32@0:8@16q24", (self, orig, t, section) => entries(section).length],
   "tableView:titleForHeaderInSection:": ["@32@0:8@16q24", (self, orig, t, section) => section ? (recent.length ? "最近" : "还没有复制过内容") : kept.length ? "★ 收藏" : null],
   "tableView:cellForRowAtIndexPath:": ["@32@0:8@16@24", (self, orig, t, at) => {
@@ -179,43 +177,69 @@ const Panel = newClass("JinsbClipKeyPanel", "UIView", {
 
 // ---- the button ----
 // The keyboard belongs to another process, so the button is a small window of SpringBoard above it: only its own 60 x 40 points
-// take touches. Whether the keyboard is there is asked eight times a second, of the same object ClipLog asks about a swipe.
-const WIDTH = 60, HEIGHT = 40; let dock = null, button = null, shown = false, styled = "";
+// take touches. UIKit tells SpringBoard of the keyboard of every app, when it begins to move: the button moves along, as long and
+// with the same curve. A look at the place itself, from time to time, puts right what was not told.
+const WIDTH = 60, HEIGHT = 40, EVENTS = ["UIKeyboardWillShowNotification", "UIKeyboardWillChangeFrameNotification", "UIKeyboardWillHideNotification"];
+let dock = null, button = null, shown = false, icon = 0, placed = "", moves = 0, rest = 0, told = false, beat = 0, height = 336;
+function make(scene) {                           // once, before the first keyboard: the button then shows without a delay
+  if (dock) return; ready(scene);                // (the panel is the button's target)
+  dock = cls("UIWindow").alloc().initWithWindowScene_(scene); dock.setWindowLevel_(1100); dock.setTag_(TAG); dock.setBackgroundColor_(color("clearColor")); dock.setHidden_(true);
+  button = cls("UIButton").buttonWithType_(1); button.setFrame_([0, 0, WIDTH, HEIGHT]); button.setTintColor_(color("systemGrayColor")); button.setAccessibilityLabel_("剪贴板");
+  button.addTarget_action_forControlEvents_(panel, "ck_button:", 64); dock.addSubview_(button); listen(true);
+}
+function listen(on) {
+  const center = cls("NSNotificationCenter").defaultCenter(); center.removeObserver_(panel);
+  if (on) for (const name of EVENTS) center.addObserver_selector_name_object_(panel, "ck_keyboard:", name, null);
+}
+function spot([W, H]) {
+  const x = W * (Number(pref("x")) || 50) / 100, y = H - (Number(pref("y")) || 46);
+  return [Math.max(0, Math.min(W - WIDTH, x - WIDTH / 2)), Math.min(H - HEIGHT, y - HEIGHT / 2), WIDTH, HEIGHT];
+}
+const below = ([x, y, w, h]) => [x, y + height, w, h], fits = ([W, H]) => !!pref("force") || H / W >= 1.9;       // (iPad, iPhone SE: keys down to the edge, no empty strip)
+function appear(scene, size, seconds) {
+  make(scene); if (!scene.isEqual_(dock.windowScene())) dock.setWindowScene_(scene);
+  const to = spot(size), points = Number(pref("icon")) || 21;
+  if (points !== icon) { icon = points; button.setImage_forState_(cls("UIImage").systemImageNamed_withConfiguration_("doc.on.clipboard", cls("UIImageSymbolConfiguration").configurationWithPointSize_(points)), 0); }
+  if (shown) { if (placed !== to.join()) { placed = to.join(); dock.setFrame_(to); } return; }
+  shown = true; placed = to.join(); moves++;
+  if (seconds > 0) { if (dock.isHidden()) dock.setFrame_(below(to)); dock.setHidden_(false); slide(dock, to, seconds, 7); } else { dock.setFrame_(to); dock.setHidden_(false); }
+}
+function vanish(seconds) {
+  if (!shown) return; shown = false; const mine = ++moves; if (!(seconds > 0)) { dock.setHidden_(true); return; }
+  slide(dock, below(placed.split(",").map(Number)), seconds, 7); after(seconds, () => { if (mine === moves) dock.setHidden_(true); });
+}
+function heard(note) {                           // the keyboard begins to move
+  const name = String(note.name()), info = note.userInfo() || {}, seconds = Math.min(1, Number(info.UIKeyboardAnimationDurationUserInfoKey) || 0);
+  const end = info.UIKeyboardFrameEndUserInfoKey, r = end ? end.CGRectValue() : null;
+  if (!told) { told = true; log("the keyboard is heard: " + name + " " + JSON.stringify(r) + " " + seconds + " s"); }
+  if (name === EVENTS[2]) { rest = Date.now() + seconds * 1000 + 250; vanish(seconds); return; }
+  const scene = sceneNow(); if (!r || !scene) return; const size = sizeOf(scene.screen().bounds());
+  if (r[3] < 180 || Math.abs(r[1] + r[3] - size[1]) > 12 || r[2] < size[0] - 24) return;       // going away, floating, or only the bar of a hardware keyboard: the look at the place decides
+  if (open || !fits(size) || orientation() !== 1 || locked()) return;
+  height = r[3]; rest = Date.now() + seconds * 1000 + 400; appear(scene, size, seconds);
+}
 function keyboardAt(s, [W, H]) {                 // on both sides, in the rows of letters: no small floating keyboard, no bar of an app
   const keyboard = app().systemUIScenesCoordinator().inputUISceneController(), display = s.displayIdentity();
   return [0.25, 0.75].every(x => keyboard.pointInScreenFixedCoordinateSpace_isInsideKeyboardContentOnDisplay_([W * x, H - 150], display));
 }
-function make(scene) {                          // once, before the first keyboard: the button then shows without a delay
-  if (dock) return; ready(scene);                // (the panel is the button's target)
-  dock = cls("UIWindow").alloc().initWithWindowScene_(scene); dock.setWindowLevel_(1100); dock.setTag_(TAG); dock.setBackgroundColor_(color("clearColor")); dock.setHidden_(true);
-  button = cls("UIButton").buttonWithType_(1); button.setFrame_([0, 0, WIDTH, HEIGHT]); button.setTintColor_(color("systemGrayColor")); button.setAccessibilityLabel_("剪贴板");
-  button.addTarget_action_forControlEvents_(panel, "ck_button:", 64); dock.addSubview_(button);
-}
-function hide() { if (shown) { shown = false; dock.setHidden_(true); } }
-function tick() {
-  if (open || !lit() || orientation() !== 1 || locked()) { hide(); return; }
-  const scene = sceneNow(); if (!scene) { hide(); return; }
-  const s = scene.screen(), size = sizeOf(s.bounds()), [W, H] = size;
-  if (!pref("force") && H / W < 1.9 || !keyboardAt(s, size)) { hide(); return; }       // (iPad, iPhone SE: keys down to the edge, no empty strip)
-  make(scene);
-  if (!scene.isEqual_(dock.windowScene())) { dock.setWindowScene_(scene); styled = ""; }
-  const look = [W, H, pref("x"), pref("y"), pref("icon")].join();
-  if (look !== styled) {
-    styled = look; const x = W * (Number(pref("x")) || 50) / 100, y = H - (Number(pref("y")) || 46);
-    dock.setFrame_([Math.max(0, Math.min(W - WIDTH, x - WIDTH / 2)), Math.min(H - HEIGHT, y - HEIGHT / 2), WIDTH, HEIGHT]);
-    button.setImage_forState_(cls("UIImage").systemImageNamed_withConfiguration_("doc.on.clipboard", cls("UIImageSymbolConfiguration").configurationWithPointSize_(Number(pref("icon")) || 21)), 0);
-  }
-  if (!shown) { shown = true; dock.setHidden_(false); }
+function check() {                               // (the question that is mostly answered with no comes first)
+  if (open) { vanish(0); return; } const scene = sceneNow(); if (!scene) { vanish(0); return; }
+  const s = scene.screen(), size = sizeOf(s.bounds());
+  if (!fits(size) || !keyboardAt(s, size) || orientation() !== 1 || locked()) vanish(0); else appear(scene, size, 0);
 }
 let failures = 0;
 const stop = every(0.12, () => {
-  try { tick(); failures = 0; } catch (e) { try { hide(); } catch (x) { } if (!failures++) log("button: " + e); if (failures >= 200) { log("the button is given up"); stop(); } }
+  if (Date.now() < rest || told && !shown && ++beat % 4) return;       // the keyboard is still moving; or nothing to do, and we would be told
+  try { check(); failures = 0; } catch (e) { safe("button", () => vanish(0)); if (!failures++) log("button: " + e); if (failures >= 200) { log("the button is given up"); stop(); } }
 });
+after(0.5, () => safe("button", () => { const scene = sceneNow(); if (scene) make(scene); }));
 
-after(1, () => safe("button", () => { const scene = sceneNow(); if (scene) make(scene); }));
 const now = () => safe("pasteboard", () => { seen = board().changeCount(); });
 now(); onPost("com.apple.pasteboard.notify.changed", () => { if (pref("late")) return; look(); lookAgain(seen, 0); });
-onSwitch(on => { if (on) { now(); return; } open = false; if (window) window.setHidden_(true); hide(); });
+onSwitch(on => {
+  if (on) { now(); if (dock) listen(true); return; }
+  open = false; shown = false; moves++; if (window) window.setHidden_(true); if (dock) { listen(false); dock.setHidden_(true); }
+});
 
 // ---- the paste prompt ---- (was the tweak AutoPaste)
 // Presses "Allow Paste" in iOS's paste prompt, and touches no other alert.
