@@ -1,123 +1,123 @@
 {
   "id": "com.pihhh.clipkey",
-  "name": "键盘剪贴板",
-  "version": "2.8",
-  "author": "pihhh，基于 34306 的 ClipLog",
-  "section": "系统",
-  "description": "剪贴板历史（文字和图片）和常用语，点键盘最底部的按钮打开，不用上滑手势。并可控制粘贴权限，不再弹出“允许粘贴”。",
+  "name": "ClipKey",
+  "version": "2.9",
+  "author": "pihhh, based on ClipLog by 34306",
+  "section": "System",
+  "description": "Clipboard history (text and images) and saved phrases, opened with buttons at the very bottom of the keyboard, no swipe needed. Also answers iOS's \"Allow Paste\" question for you.",
   "prefs": [
     {
       "key": "phrases",
-      "title": "显示常用语按钮",
+      "title": "Show the phrases button",
       "kind": "switch",
       "default": true
     },
     {
       "key": "phrase1",
-      "title": "常用语 1",
+      "title": "Phrase 1",
       "kind": "text",
       "default": ""
     },
     {
       "key": "phrase2",
-      "title": "常用语 2",
+      "title": "Phrase 2",
       "kind": "text",
       "default": ""
     },
     {
       "key": "phrase3",
-      "title": "常用语 3",
+      "title": "Phrase 3",
       "kind": "text",
       "default": ""
     },
     {
       "key": "phrase4",
-      "title": "常用语 4",
+      "title": "Phrase 4",
       "kind": "text",
       "default": ""
     },
     {
       "key": "phrase5",
-      "title": "常用语 5",
+      "title": "Phrase 5",
       "kind": "text",
       "default": ""
     },
     {
       "key": "phrase6",
-      "title": "常用语 6",
+      "title": "Phrase 6",
       "kind": "text",
       "default": ""
     },
     {
       "key": "phrase7",
-      "title": "常用语 7",
+      "title": "Phrase 7",
       "kind": "text",
       "default": ""
     },
     {
       "key": "phrase8",
-      "title": "常用语 8",
+      "title": "Phrase 8",
       "kind": "text",
       "default": ""
     },
     {
       "key": "phrase9",
-      "title": "常用语 9",
+      "title": "Phrase 9",
       "kind": "text",
       "default": ""
     },
     {
       "key": "phrase10",
-      "title": "常用语 10",
+      "title": "Phrase 10",
       "kind": "text",
       "default": ""
     },
     {
       "kind": "note",
-      "title": "填好后按键盘上的“完成”保存，留空的不显示。点剪贴板图标右边的按钮打开常用语，点一条就粘贴。常用语会占用当前剪贴板，但不进历史记录。请不要存密码。"
+      "title": "Press Done on the keyboard to save a phrase; empty ones are not shown. The button to the right of the clipboard icon opens the list: tap a phrase to paste it. It replaces what is on the clipboard, but is not added to the history. Do not keep passwords here."
     },
     {
       "key": "images",
-      "title": "保存图片",
+      "title": "Keep images",
       "kind": "switch",
       "default": true
     },
     {
       "key": "paste",
-      "title": "点选后直接粘贴（常用语也一样）",
+      "title": "Paste at once",
       "kind": "switch",
       "default": true
     },
     {
       "key": "allow",
-      "title": "App 请求粘贴时",
+      "title": "When iOS asks to allow the paste",
       "kind": "choice",
       "options": [
-        "每次询问",
-        "总是允许",
-        "总是不允许"
+        "Show the question",
+        "Always allow",
+        "Never allow"
       ],
-      "default": "总是允许"
+      "default": "Always allow"
     },
     {
       "key": "except",
-      "title": "例外App（用逗号隔开）",
+      "title": "Except these apps (separate with commas)",
       "kind": "text",
       "default": ""
     },
     {
       "kind": "note",
-      "title": "对所有 App 都有效：直接回复系统，不显示弹窗。填在例外里的 App 仍然会询问，建议填上密码管理和银行类 App 的名字。选“总是不允许”时，剪贴板历史也可能存不进新内容。其他弹窗（定位、相机、照片等）一律不碰。"
+      "title": "Applies to every app: iOS gets its answer directly and no alert is shown. Apps named in the exceptions still ask; password managers and banking apps belong there. With \"Never allow\" the history may not be able to save anything new. Other alerts (location, camera, photos) are never touched."
     },
     {
       "key": "late",
-      "title": "只在打开列表时保存",
+      "title": "Save only when the list opens (if iOS asks at every copy)",
       "kind": "switch",
       "default": false
     },
     {
       "key": "x",
-      "title": "按钮左右位置（%）",
+      "title": "Buttons: left to right (%)",
       "kind": "slider",
       "default": 50,
       "min": 10,
@@ -126,7 +126,7 @@
     },
     {
       "key": "y",
-      "title": "按钮中心离屏幕底部的距离",
+      "title": "Buttons: distance from the bottom of the display",
       "kind": "slider",
       "default": 46,
       "min": 20,
@@ -135,7 +135,7 @@
     },
     {
       "key": "icon",
-      "title": "图标大小",
+      "title": "Icon size",
       "kind": "slider",
       "default": 21,
       "min": 14,
@@ -144,13 +144,13 @@
     },
     {
       "key": "force",
-      "title": "键盘底部没有空白条的机型也显示",
+      "title": "Also on devices without an empty strip below the keyboard",
       "kind": "switch",
       "default": false
     },
     {
       "key": "items",
-      "title": "保留条数",
+      "title": "Entries kept",
       "kind": "slider",
       "default": 100,
       "min": 20,
@@ -159,7 +159,7 @@
     },
     {
       "kind": "note",
-      "title": "竖屏时，键盘弹出后按钮出现在地球键和麦克风之间。点条目即可粘贴，左滑可收藏或删除。除非 App 做了标记，复制的密码也会被保存。记录只存在本机。请关掉自带的 ClipLog，否则两个插件会各存一份。"
+      "title": "In portrait, the buttons appear between the globe key and the microphone when the keyboard opens. Tap an entry to paste it; swipe it left to favorite or delete it. Copied passwords are kept too, unless the app marks them. The history stays on this device. Turn off the built-in ClipLog, or both tweaks will keep a history."
     }
   ]
 }

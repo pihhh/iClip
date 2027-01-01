@@ -1,46 +1,60 @@
 # iClip
 
-[jinsb](https://github.com/34306/jinsb) 的插件源（iOS 27.0 – 27.2.1），里面有一个插件：
+A tweak source for [jinsb](https://github.com/34306/jinsb) (iOS 27.0 - 27.2.1). It contains one tweak:
 
-**键盘剪贴板（ClipKey）**：键盘弹出后，最底部的空白条里多一个按钮，点一下打开剪贴板历史，不用上滑手势。
+**ClipKey**: adds buttons to the empty strip at the very bottom of the keyboard. One tap opens the clipboard history, no swipe needed.
 
-- 保存复制过的文字和图片，点条目直接粘贴，左滑收藏或删除
-- **常用语**：剪贴板图标右边的按钮，点一条直接粘贴；在插件设置里添加，最多 10 条，按钮可以关掉
-- 按钮的左右位置、高度和图标大小可以调
-- 锁屏、任务切换器、通知中心和控制中心里不显示
-- 自带历史记录和列表，不需要打开 ClipLog
-- **粘贴权限控制**：App 请求粘贴时直接回复系统，不弹窗，也不模拟点按；其他弹窗（定位、相机、照片等）一律不碰
+- Keeps copied text and images. Tap an entry to paste it; swipe left to favorite or delete it
+- **Phrases**: the button to the right of the clipboard icon. Tap a phrase to paste it. Add up to 10 in the tweak's settings; the button can be turned off
+- The position of the buttons and the size of the icons can be changed
+- Hidden on the lock screen and in the app switcher, Notification Center and Control Center
+- Has its own history and list, so ClipLog is not needed
+- **Paste permission**: answers iOS directly when an app asks to paste. No alert is shown and no tap is simulated. Other alerts (location, camera, photos) are never touched
 
-### 粘贴权限的设置
+### Paste permission settings
 
-| 设置 | 默认 | 作用 |
+| Setting | Default | What it does |
 |---|---|---|
-| App 请求粘贴时 | 总是允许 | 可选“每次询问”（弹窗照常由你自己点）、“总是允许”、“总是不允许” |
-| 例外App | 空 | 弹窗里出现这些名字时仍然弹窗，由你自己决定，用逗号隔开 |
+| When iOS asks to allow the paste | Always allow | "Show the question" (you answer it yourself), "Always allow" or "Never allow" |
+| Except these apps | empty | If one of these names appears in the question, it is shown and you decide. Separate names with commas |
 
-它对所有 App 都有效：选“总是允许”后，任何 App 读剪贴板都不会再问你。建议把密码管理和银行类 App 的名字填进例外。不依赖按钮文字，系统是什么语言都可以用。
+This applies to every app: with "Always allow", no app will ask before it reads the clipboard. Adding your password managers and banking apps to the exceptions is recommended. It does not depend on the text of the alert's buttons, so it works in any system language.
 
-## 安装
+## Installation
 
-1. 在 jinsb 的“源”里添加：
+1. Add this under Sources in jinsb:
 
        https://raw.githubusercontent.com/pihhh/iClip/main/jinsb-plugins.json
 
-2. 获取“键盘剪贴板”。装过旧版的直接更新。装过单独的“自动允许粘贴”插件的，请把它删掉，功能已经并进来了。
-3. 关掉 jinsb 自带的 ClipLog，否则两个插件会各存一份。
-4. 确认“日志”页齿轮里的“Stay without jinsb”是打开的（默认打开），然后点“注入”。
+2. Get "ClipKey". If you have an older version, just update it. If you installed the separate AutoPaste tweak, delete it: ClipKey now includes it.
+3. Turn off jinsb's built-in ClipLog, or both tweaks will keep a history.
+4. Check that "Stay without jinsb" is on (gear on the Log tab; on by default), then tap Inject.
 
-## 注意
+## Notes
 
-- 2.2 已在真机上运行过（iPhone，402×874）：图标跟着键盘一起滑入滑出。2.3 去掉了轮询，打开任务切换器时图标会消失；2.4 下拉关闭桌面搜索时图标立即消失；2.5 缩短图标出现前的等待；2.6 图标随键盘通知立即出现，下拉通知中心或控制中心时立即隐藏；2.7 加入常用语按钮；2.8 改为直接回复粘贴请求，不再自动点按钮。这几部分还没有在真机上测试过。
-- 复制的密码也会被保存，除非 App 做了标记。记录只存在本机。
-- 选“每次询问”后，如果每次复制都弹窗，可以打开“只在打开列表时保存”。
-- 横屏不显示。iPad、iPhone SE 这类键盘底部没有空白条的机型默认不显示，可以在设置里强制显示，再把按钮调高，以免挡住按键。
+- Copied passwords are kept too, unless the app marks them. The history stays on the device.
+- If iOS asks at every copy with "Show the question", turn on "Save only when the list opens".
+- Not shown in landscape. Devices without an empty strip below the keyboard (iPad, iPhone SE) do not show the buttons by default. You can force them on in the settings; then move them up so they do not cover any keys.
 
-## 修改
+## Versions
 
-源码在 `src/`，改完运行 `node build.js` 重新生成 `jinsb-plugins.json`。发新版时记得改 `package.json` 里的 `version`。
+| Version | Change |
+|---|---|
+| 2.9 | Everything in English |
+| 2.8 | Answers the paste question directly instead of pressing the button |
+| 2.7 | Phrases button |
+| 2.6 | The button appears at once, and hides as Notification Center or Control Center is pulled down |
+| 2.5 | Shorter waits before the button appears |
+| 2.4 | Hides at once when the Home Screen search closes |
+| 2.3 | No more polling; hidden in the app switcher |
+| 2.2 | Follows the keyboard's own notifications |
 
-## 来源
+2.2 has been confirmed on an iPhone (402 x 874). Later versions have been tested in a simulation, and not yet fully on a device.
 
-历史记录、列表、粘贴和粘贴权限部分改自 34306 的 [ClipLog](https://github.com/34306/jinsb/tree/main/tweak_sources/ClipLog)，按钮部分是新写的。
+## Development
+
+The source is in `src/`. After a change, run `node build.js` to rebuild `jinsb-plugins.json`. For a new release, raise `version` in `package.json`.
+
+## Credits
+
+The history, list, paste and paste permission parts are based on [ClipLog](https://github.com/34306/jinsb/tree/main/tweak_sources/ClipLog) by 34306. The buttons are new.

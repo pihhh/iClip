@@ -121,7 +121,7 @@ function ready(scene) {
 function show(list) {                            // the phrases, or null: the history
   if (open) { close(); return; } if (locked()) return;
   if (!list) look(); const scene = sceneNow(); if (!scene) { log("no scene for the panel"); return; } ready(scene);
-  phrases = list; title.setText_(list ? "常用语" : "剪贴板");
+  phrases = list; title.setText_(list ? "Phrases" : "Clipboard");
   screen = sizeOf(scene.screen().bounds()); turned = orientation(); if (!scene.isEqual_(window.windowScene())) window.setWindowScene_(scene);
   window.setFrame_(place(false)); lay(); table.reloadData(); window.setHidden_(false); open = true; watch(++turn); slide(window, place(true), 0.3, 0); vanish(0);
 }
@@ -157,13 +157,13 @@ const remove = act(([section, row, e]) => { entries(section).splice(row, 1); dro
 const Panel = newClass("JinsbClipKeyPanel", "UIView", {
   "ck_close:": ["v24@0:8@16", () => safe("panel", close)], "ck_button:": ["v24@0:8@16", () => safe("panel", () => show(null))], "ck_phrases:": ["v24@0:8@16", () => safe("panel", () => show(written()))], "ck_keyboard:": ["v24@0:8@16", (self, orig, note) => safe("keyboard", () => heard(note))],
   "numberOfSectionsInTableView:": ["q24@0:8@16", () => 2], "tableView:numberOfRowsInSection:": ["q32@0:8@16q24", (self, orig, t, section) => entries(section).length],
-  "tableView:titleForHeaderInSection:": ["@32@0:8@16q24", (self, orig, t, section) => phrases ? (section || phrases.length ? null : "还没有常用语。在 jinsb 里打开“键盘剪贴板”的设置添加") : section ? (recent.length ? "最近" : "还没有复制过内容") : kept.length ? "★ 收藏" : null],
+  "tableView:titleForHeaderInSection:": ["@32@0:8@16q24", (self, orig, t, section) => phrases ? (section || phrases.length ? null : "No phrases yet. Add them in jinsb, in the settings of ClipKey") : section ? (recent.length ? "Recent" : "Nothing copied yet") : kept.length ? "★ Favorites" : null],
   "tableView:cellForRowAtIndexPath:": ["@32@0:8@16@24", (self, orig, t, at) => {
     const e = entries(at.section())[at.row()] || { text: "" }, kind = e.file ? "image" : phrases ? "phrase" : "text";
     const c = t.dequeueReusableCellWithIdentifier_(kind) || cls("UITableViewCell").alloc().initWithStyle_reuseIdentifier_(3, kind), line = c.textLabel(), sub = c.detailTextLabel();
     c.setBackgroundColor_(color("clearColor")); line.setNumberOfLines_(2); line.setFont_(cls("UIFont").systemFontOfSize_(15)); sub.setTextColor_(color("secondaryLabelColor"));
     const when = cls("NSDateFormatter").localizedStringFromDate_dateStyle_timeStyle_(e.date || new Date(), 1, 1);
-    if (e.file) { c.imageView().setImage_(safe("picture", () => thumb(e)) || null); line.setText_("图片"); sub.setText_(cls("NSByteCountFormatter").stringFromByteCount_countStyle_(Number(e.size) || 0, 0) + ", " + when); }
+    if (e.file) { c.imageView().setImage_(safe("picture", () => thumb(e)) || null); line.setText_("Image"); sub.setText_(cls("NSByteCountFormatter").stringFromByteCount_countStyle_(Number(e.size) || 0, 0) + ", " + when); }
     else { line.setText_(String(e.text).slice(0, 300)); sub.setText_(phrases ? null : when); }
     return c;
   }],
@@ -175,7 +175,7 @@ const Panel = newClass("JinsbClipKeyPanel", "UIView", {
     const section = at.section(), e = entries(section)[at.row()], A = cls("UIContextualAction"); if (!e) return null;
     if (phrases) return cls("UISwipeActionsConfiguration").configurationWithActions_([]);      // (they are changed in the settings)
     swiped = [section, at.row(), e];
-    return cls("UISwipeActionsConfiguration").configurationWithActions_([A.contextualActionWithStyle_title_handler_(1, "删除", remove), A.contextualActionWithStyle_title_handler_(0, section ? "★" : "☆", star)]);
+    return cls("UISwipeActionsConfiguration").configurationWithActions_([A.contextualActionWithStyle_title_handler_(1, "Delete", remove), A.contextualActionWithStyle_title_handler_(0, section ? "★" : "☆", star)]);
   }],
 });
 
@@ -193,7 +193,7 @@ function make(scene) {                           // once, before the first keybo
     const b = cls("UIButton").buttonWithType_(1); b.setFrame_([x, 0, WIDTH, HEIGHT]); b.setTintColor_(color("systemGrayColor")); b.setAccessibilityLabel_(label);
     b.addTarget_action_forControlEvents_(panel, action, 64); dock.addSubview_(b); return b;
   };
-  button = one(0, "剪贴板", "ck_button:"); second = one(WIDTH, "常用语", "ck_phrases:"); draw(); listen(true);
+  button = one(0, "Clipboard", "ck_button:"); second = one(WIDTH, "Phrases", "ck_phrases:"); draw(); listen(true);
 }
 const width = () => pref("phrases") ? WIDTH * 2 : WIDTH;
 function draw() {                                // the pictures are made before they are needed, and again when a setting is changed
@@ -298,10 +298,10 @@ onSwitch(state => {
 // It comes from the process "pasted" as an alert of SpringBoard. It is answered here before it is shown: no alert is made, no
 // button is pressed, and no other question (location, camera, photos) is touched. ClipLog answers only for its own reads; this
 // one answers for every app, except those named in the settings.
-const ANSWERS = { "总是允许": 1, "总是不允许": 0 };      // (the numbers of the buttons. Anything else: the question is shown)
+const ANSWERS = { "Always allow": 1, "Never allow": 0 };      // (the numbers of the buttons. Anything else: the question is shown)
 const text = v => typeof v === "string" ? v.trim() : "";
 function excepted(item) {
-  const names = text(pref("except")).split(/[,，、;；\n]/).map(s => s.trim().toLowerCase()).filter(Boolean); if (!names.length) return false;
+  const names = text(pref("except")).split(/[,;\uFF0C\u3001\uFF1B\n]/).map(s => s.trim().toLowerCase()).filter(Boolean); if (!names.length) return false;
   const words = (text(item.valueForKey_("alertHeader")) + " " + text(item.valueForKey_("alertMessage"))).toLowerCase();
   return !words.trim() || names.some(s => words.includes(s));       // (who asks cannot be read: then it is shown)
 }
