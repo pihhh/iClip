@@ -177,11 +177,11 @@ const Panel = newClass("JinsbClipKeyPanel", "UIView", {
 
 // ---- the button ----
 // The keyboard belongs to another process, so the button is a small window of SpringBoard above it: only its own 60 x 40 points
-// take touches. UIKit tells SpringBoard of the keyboard of every app, when it begins to move: the button moves along, as long and
-// with the same curve. In the app switcher the keyboard stays on the card of its app, and nothing is told of it: there the switcher's
+// take touches. UIKit tells SpringBoard of the keyboard of every app, when it begins to move: the button is there at once, and goes
+// down along with it. In the app switcher the keyboard stays on the card of its app, and nothing is told of it: there the switcher's
 // own gestures and transitions say when the button has to go, and when it may come back. Nothing asks all the time.
 const WIDTH = 60, HEIGHT = 40, EVENTS = ["UIKeyboardWillShowNotification", "UIKeyboardWillChangeFrameNotification", "UIKeyboardWillHideNotification"];
-let dock = null, button = null, shown = false, icon = 0, placed = "", moves = 0, looks = 0, height = 336, on = true, told = false, swiping = false, switcher = false, leaving = 0, missed = 0, front = null, host = null;
+let dock = null, button = null, shown = false, icon = 0, placed = "", moves = 0, looks = 0, height = 336, on = true, told = false, swiping = false, switcher = false, leaving = 0, missed = 0, front = null, host = null, sheet = false, control = false;
 function make(scene) {                           // once, before the first keyboard: the button then shows without a delay
   if (dock) return; ready(scene);                // (the panel is the button's target)
   dock = cls("UIWindow").alloc().initWithWindowScene_(scene); dock.setWindowLevel_(1100); dock.setTag_(TAG); dock.setBackgroundColor_(color("clearColor")); dock.setHidden_(true);
@@ -201,14 +201,14 @@ function spot([W, H]) {
   return [Math.max(0, Math.min(W - WIDTH, x - WIDTH / 2)), Math.min(H - HEIGHT, y - HEIGHT / 2), WIDTH, HEIGHT];
 }
 const below = ([x, y, w, h]) => [x, y + height, w, h], fits = ([W, H]) => !!pref("force") || H / W >= 1.9;       // (iPad, iPhone SE: keys down to the edge, no empty strip)
-function appear(scene, size, seconds) {
+function appear(scene, size) {
   make(scene); if (!scene.isEqual_(dock.windowScene())) dock.setWindowScene_(scene);
   const to = spot(size); draw();
   if (shown) { if (placed !== to.join()) { placed = to.join(); dock.setFrame_(to); } return; }
   shown = true; placed = to.join(); moves++;
   if (missed) { const late = Date.now() - missed; missed = 0; if (late > 60) log("the button came " + late + " ms after the keyboard"); }
-  // The word of the keyboard is a little late, and the strip at its bottom is the last of it to come: from just below the display, and faster, the button is there with it.
-  if (seconds > 0) { if (dock.isHidden()) dock.setFrame_([to[0], size[1], to[2], to[3]]); dock.setHidden_(false); slide(dock, to, seconds * 0.6, 7); } else { dock.setFrame_(to); dock.setHidden_(false); }
+  // (not along with the keyboard: its word comes a little late, and a button that then still moves is seen too late)
+  dock.layer().removeAllAnimations(); dock.setFrame_(to); dock.setHidden_(false);
 }
 function vanish(seconds) {
   if (!shown) return; shown = false; const mine = ++moves; if (!(seconds > 0)) { dock.setHidden_(true); return; }
@@ -224,16 +224,19 @@ function heard(note) {                           // the keyboard begins to move
     if (!docked) missed = 0; else if (name === EVENTS[0]) missed = Date.now();      // (a keyboard came while the button may not: it is made up for as soon as it may)
     vanish(docked || orientation() !== 1 ? 0 : seconds); return;
   }
-  height = r[3]; appear(scene, size, seconds); lookIn(seconds + 0.4);
+  height = r[3]; appear(scene, size); lookIn(seconds + 0.4);
 }
-const allowed = size => on && !open && !swiping && !switcher && Date.now() >= leaving && fits(size) && orientation() === 1 && !locked();
+const allowed = size => on && !open && !swiping && !switcher && !control && !covered() && Date.now() >= leaving && fits(size) && orientation() === 1 && !locked();
+function covered() {                             // by the Notification Center, or the lock screen. (Asked again, so that a word that did not come cannot keep the button away)
+  if (!sheet) return false; try { return !!cls("SBCoverSheetPresentationManager").sharedInstance().isVisible(); } catch (e) { return true; }
+}
 function keyboardAt(s, [W, H]) {                 // on both sides, in the rows of letters: no small floating keyboard, no bar of an app
   const keyboard = app().systemUIScenesCoordinator().inputUISceneController(), display = s.displayIdentity();
   return [0.25, 0.75].every(x => keyboard.pointInScreenFixedCoordinateSpace_isInsideKeyboardContentOnDisplay_([W * x, H - 150], display));
 }
 function check() {                               // is the keyboard there, and may the button be?
   const scene = sceneNow(), s = scene && scene.screen(), size = s && sizeOf(s.bounds());
-  if (scene && allowed(size) && keyboardAt(s, size)) appear(scene, size, 0); else vanish(0);
+  if (scene && allowed(size) && keyboardAt(s, size)) appear(scene, size); else vanish(0);
 }
 // One look a little later, when all has come to rest; whatever happens before puts it off.
 function lookIn(seconds) { const mine = ++looks; after(seconds, () => { if (mine === looks) safe("button", check); }); }
@@ -248,7 +251,7 @@ watched(SWITCHER, "handleFluidSwitcherGestureManager:didEndGesture:", () => { sw
 // a second to settle. In another app it does: for a moment the keyboard of the one before is still said to be there.
 watched(SWITCHER, "layoutStateTransitionCoordinator:transitionDidBeginWithTransitionContext:", (from, context) => {
   switcher = goal(context); if (switcher) { looks++; if (shown) host = front; vanish(0); return; }
-  const to = appOf(context); if (!swiping && to && (to === host || missed)) lookIn(0.25);
+  const to = appOf(context); if (!swiping && to && (to === host || missed)) lookIn(0.15);
 });
 watched(SWITCHER, "layoutStateTransitionCoordinator:transitionDidEndWithTransitionContext:", (from, context) => {
   if (context.isInterrupted()) return; swiping = false; switcher = goal(context); if (switcher) { looks++; vanish(0); return; }
@@ -262,6 +265,14 @@ watched("SBSearchPresenter", "_willDismissSearchAnimated:", () => closing("prese
 watched(SEARCH, "viewWillAppear:", () => { leaving = 0; });
 watched(SEARCH, "viewDidAppear:", () => { leaving = 0; lookIn(0.3); });
 watched(SEARCH, "viewDidDisappear:", () => { leaving = 0; lookIn(missed ? 0.02 : 1); });       // (an app opened from the search may have shown its keyboard meanwhile)
+// The Notification Center and the Control Center come down over the keyboard, which stays: gone as the pull begins, back when they are closed.
+const COVER = "SBCoverSheetPresentationManager", over = () => { sheet = true; looks++; vanish(0); };
+watched(COVER, "coverSheetSlidingViewControllerUserPresentGestureBegan:", over);
+watched(COVER, "coverSheetSlidingViewController:prepareForPresentationTransitionForUserGesture:", over);
+watched(COVER, "coverSheetSlidingViewControllerCleanupDismissalTransition:", () => { sheet = false; lookIn(0.02); });
+watched("SBControlCenterController", "controlCenterViewController:didChangePresentationState:", (from, state) => {       // 1 coming, 2 there, 3 going, 0 gone
+  control = Number(state) !== 0; if (control) { looks++; vanish(0); } else lookIn(0.02);
+});
 // The lock: the button goes, and comes back if the keyboard is still there.
 for (const name of ["com.apple.springboard.lockstate", "com.apple.springboard.hasBlankedScreen"]) safe("lock", () => onPost(name, () => { if (!dock) return; safe("button", check); lookIn(0.6); }));
 onPrefs(() => { if (dock) safe("button", check); });
@@ -270,7 +281,7 @@ after(0.5, () => safe("button", () => { const scene = sceneNow(); if (scene) { m
 const now = () => safe("pasteboard", () => { seen = board().changeCount(); });
 now(); onPost("com.apple.pasteboard.notify.changed", () => { if (pref("late")) return; look(); lookAgain(seen, 0); });
 onSwitch(state => {
-  on = state; looks++; swiping = switcher = false; leaving = missed = 0; host = front = null; if (on) { now(); if (dock) { listen(true); lookIn(0.3); } return; }
+  on = state; looks++; swiping = switcher = sheet = control = false; leaving = missed = 0; host = front = null; if (on) { now(); if (dock) { listen(true); lookIn(0.3); } return; }
   open = false; shown = false; moves++; if (window) window.setHidden_(true); if (dock) { listen(false); dock.setHidden_(true); }
 });
 

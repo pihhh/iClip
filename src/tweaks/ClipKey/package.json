@@ -1,7 +1,7 @@
 {
   "id": "com.pihhh.clipkey",
   "name": "键盘剪贴板",
-  "version": "2.5",
+  "version": "2.6",
   "author": "pihhh，基于 34306 的 ClipLog",
   "section": "系统",
   "description": "剪贴板历史（文字和图片），点键盘最底部的按钮打开，不用上滑手势。并自动点“允许粘贴”。",
