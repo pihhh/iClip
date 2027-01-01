@@ -80,9 +80,10 @@ function fixed([x, y, w, h], s, o) {
 }
 
 // ---- the panel ----
-let window = null, panel = null, table = null, open = false, screen = [0, 0], turned = 1, turn = 0;
+let window = null, panel = null, table = null, open = false, screen = [0, 0], turned = 1, turn = 0, title = null, phrases = null;       // (phrases: those shown now, or null for the history)
 const thumbs = cls("NSCache").alloc().init(); thumbs.setCountLimit_(60);
-const entries = section => section ? recent : kept;
+const entries = section => phrases ? (section ? [] : phrases) : section ? recent : kept;
+const PHRASES = 10, written = () => Array.from({ length: PHRASES }, (_, i) => pref("phrase" + (i + 1))).filter(t => typeof t === "string" && t.trim()).map(text => ({ text }));       // those of the settings
 const measure = () => [Math.min(screen[0], 480), Math.round(screen[1] * 0.55)];
 const place = shown => { const [W, H] = measure(); return fixed([(screen[0] - W) / 2, screen[1] - (shown ? H : 0), W, H], screen, turned); };
 function lay() {                                 // the panel in its window, turned as the interface is
@@ -109,7 +110,7 @@ function build(scene) {
   const back = cls("UIVisualEffectView").alloc().initWithEffect_(cls("UIBlurEffect").effectWithStyle_(8)); back.setFrame_([0, 0, W, H]); back.setAutoresizingMask_(18); panel.addSubview_(back);
   const header = cls("UIView").alloc().initWithFrame_([0, 0, W, 54]); header.setAutoresizingMask_(2); panel.addSubview_(header);
   const grip = cls("UIView").alloc().initWithFrame_([W / 2 - 20, 7, 40, 5]); grip.setBackgroundColor_(color("tertiaryLabelColor")); grip.layer().setCornerRadius_(2.5); grip.setAutoresizingMask_(5); header.addSubview_(grip);
-  const title = cls("UILabel").alloc().initWithFrame_([18, 18, 200, 28]); title.setText_("剪贴板"); title.setFont_(cls("UIFont").boldSystemFontOfSize_(20)); header.addSubview_(title);
+  title = cls("UILabel").alloc().initWithFrame_([18, 18, 200, 28]); title.setFont_(cls("UIFont").boldSystemFontOfSize_(20)); header.addSubview_(title);
   const x = cls("UIButton").buttonWithType_(7); x.setFrame_([W - 46, 16, 30, 30]); x.setAutoresizingMask_(1); x.addTarget_action_forControlEvents_(panel, "ck_close:", 64); header.addSubview_(x);
   const down = cls("UISwipeGestureRecognizer").alloc().initWithTarget_action_(panel, "ck_close:"); down.setDirection_(8); header.addGestureRecognizer_(down);
   table = cls("UITableView").alloc().initWithFrame_style_([0, 54, W, H - 54], 0); table.setAutoresizingMask_(18); table.setBackgroundColor_(color("clearColor")); table.setRowHeight_(64); table.setLayoutMargins_([0, 18, 0, 18]); table.setDataSource_(panel); table.setDelegate_(panel); panel.addSubview_(table);
@@ -117,9 +118,10 @@ function build(scene) {
 function ready(scene) {
   if (panel) return; screen = sizeOf(scene.screen().bounds()); turned = orientation(); build(scene); window.setFrame_(place(false));
 }
-function show() {
+function show(list) {                            // the phrases, or null: the history
   if (open) { close(); return; } if (locked()) return;
-  look(); const scene = sceneNow(); if (!scene) { log("no scene for the panel"); return; } ready(scene);
+  if (!list) look(); const scene = sceneNow(); if (!scene) { log("no scene for the panel"); return; } ready(scene);
+  phrases = list; title.setText_(list ? "常用语" : "剪贴板");
   screen = sizeOf(scene.screen().bounds()); turned = orientation(); if (!scene.isEqual_(window.windowScene())) window.setWindowScene_(scene);
   window.setFrame_(place(false)); lay(); table.reloadData(); window.setHidden_(false); open = true; watch(++turn); slide(window, place(true), 0.3, 0); vanish(0);
 }
@@ -153,16 +155,16 @@ const act = fn => callback(() => { const at = swiped; swiped = null; if (at && e
 const remove = act(([section, row, e]) => { entries(section).splice(row, 1); drop(e); }), star = act(([section, row, e]) => { entries(section).splice(row, 1); entries(section ? 0 : 1).unshift(e); });
 
 const Panel = newClass("JinsbClipKeyPanel", "UIView", {
-  "ck_close:": ["v24@0:8@16", () => safe("panel", close)], "ck_button:": ["v24@0:8@16", () => safe("panel", show)], "ck_keyboard:": ["v24@0:8@16", (self, orig, note) => safe("keyboard", () => heard(note))],
+  "ck_close:": ["v24@0:8@16", () => safe("panel", close)], "ck_button:": ["v24@0:8@16", () => safe("panel", () => show(null))], "ck_phrases:": ["v24@0:8@16", () => safe("panel", () => show(written()))], "ck_keyboard:": ["v24@0:8@16", (self, orig, note) => safe("keyboard", () => heard(note))],
   "numberOfSectionsInTableView:": ["q24@0:8@16", () => 2], "tableView:numberOfRowsInSection:": ["q32@0:8@16q24", (self, orig, t, section) => entries(section).length],
-  "tableView:titleForHeaderInSection:": ["@32@0:8@16q24", (self, orig, t, section) => section ? (recent.length ? "最近" : "还没有复制过内容") : kept.length ? "★ 收藏" : null],
+  "tableView:titleForHeaderInSection:": ["@32@0:8@16q24", (self, orig, t, section) => phrases ? (section || phrases.length ? null : "还没有常用语。在 jinsb 里打开“键盘剪贴板”的设置添加") : section ? (recent.length ? "最近" : "还没有复制过内容") : kept.length ? "★ 收藏" : null],
   "tableView:cellForRowAtIndexPath:": ["@32@0:8@16@24", (self, orig, t, at) => {
-    const e = entries(at.section())[at.row()] || { text: "" }, kind = e.file ? "image" : "text";
+    const e = entries(at.section())[at.row()] || { text: "" }, kind = e.file ? "image" : phrases ? "phrase" : "text";
     const c = t.dequeueReusableCellWithIdentifier_(kind) || cls("UITableViewCell").alloc().initWithStyle_reuseIdentifier_(3, kind), line = c.textLabel(), sub = c.detailTextLabel();
     c.setBackgroundColor_(color("clearColor")); line.setNumberOfLines_(2); line.setFont_(cls("UIFont").systemFontOfSize_(15)); sub.setTextColor_(color("secondaryLabelColor"));
     const when = cls("NSDateFormatter").localizedStringFromDate_dateStyle_timeStyle_(e.date || new Date(), 1, 1);
     if (e.file) { c.imageView().setImage_(safe("picture", () => thumb(e)) || null); line.setText_("图片"); sub.setText_(cls("NSByteCountFormatter").stringFromByteCount_countStyle_(Number(e.size) || 0, 0) + ", " + when); }
-    else { line.setText_(String(e.text).slice(0, 300)); sub.setText_(when); }
+    else { line.setText_(String(e.text).slice(0, 300)); sub.setText_(phrases ? null : when); }
     return c;
   }],
   "tableView:didSelectRowAtIndexPath:": ["v32@0:8@16@24", (self, orig, t, at) => {
@@ -170,27 +172,34 @@ const Panel = newClass("JinsbClipKeyPanel", "UIView", {
     t.deselectRowAtIndexPath_animated_(at, true); safe("pick", () => pick(e)); close(); if (pref("paste")) after(0.15, paste);
   }],
   "tableView:trailingSwipeActionsConfigurationForRowAtIndexPath:": ["@32@0:8@16@24", (self, orig, t, at) => {
-    const section = at.section(), e = entries(section)[at.row()], A = cls("UIContextualAction"); if (!e) return null; swiped = [section, at.row(), e];
+    const section = at.section(), e = entries(section)[at.row()], A = cls("UIContextualAction"); if (!e) return null;
+    if (phrases) return cls("UISwipeActionsConfiguration").configurationWithActions_([]);      // (they are changed in the settings)
+    swiped = [section, at.row(), e];
     return cls("UISwipeActionsConfiguration").configurationWithActions_([A.contextualActionWithStyle_title_handler_(1, "删除", remove), A.contextualActionWithStyle_title_handler_(0, section ? "★" : "☆", star)]);
   }],
 });
 
 // ---- the button ----
-// The keyboard belongs to another process, so the button is a small window of SpringBoard above it: only its own 60 x 40 points
+// The keyboard belongs to another process, so the button is a small window of SpringBoard above it: only its own 60 x 40 points (twice that with the phrases)
 // take touches. UIKit tells SpringBoard of the keyboard of every app, when it begins to move: the button is there at once, and goes
 // down along with it. In the app switcher the keyboard stays on the card of its app, and nothing is told of it: there the switcher's
 // own gestures and transitions say when the button has to go, and when it may come back. Nothing asks all the time.
 const WIDTH = 60, HEIGHT = 40, EVENTS = ["UIKeyboardWillShowNotification", "UIKeyboardWillChangeFrameNotification", "UIKeyboardWillHideNotification"];
-let dock = null, button = null, shown = false, icon = 0, placed = "", moves = 0, looks = 0, height = 336, on = true, told = false, swiping = false, switcher = false, leaving = 0, missed = 0, front = null, host = null, sheet = false, control = false;
+let dock = null, button = null, second = null, shown = false, icon = "", placed = "", moves = 0, looks = 0, height = 336, on = true, told = false, swiping = false, switcher = false, leaving = 0, missed = 0, front = null, host = null, sheet = false, control = false;
 function make(scene) {                           // once, before the first keyboard: the button then shows without a delay
   if (dock) return; ready(scene);                // (the panel is the button's target)
   dock = cls("UIWindow").alloc().initWithWindowScene_(scene); dock.setWindowLevel_(1100); dock.setTag_(TAG); dock.setBackgroundColor_(color("clearColor")); dock.setHidden_(true);
-  button = cls("UIButton").buttonWithType_(1); button.setFrame_([0, 0, WIDTH, HEIGHT]); button.setTintColor_(color("systemGrayColor")); button.setAccessibilityLabel_("剪贴板");
-  button.addTarget_action_forControlEvents_(panel, "ck_button:", 64); dock.addSubview_(button); draw(); listen(true);
+  const one = (x, label, action) => {
+    const b = cls("UIButton").buttonWithType_(1); b.setFrame_([x, 0, WIDTH, HEIGHT]); b.setTintColor_(color("systemGrayColor")); b.setAccessibilityLabel_(label);
+    b.addTarget_action_forControlEvents_(panel, action, 64); dock.addSubview_(b); return b;
+  };
+  button = one(0, "剪贴板", "ck_button:"); second = one(WIDTH, "常用语", "ck_phrases:"); draw(); listen(true);
 }
-function draw() {                                // the picture is made before it is needed, and again when its size is changed
-  const points = Number(pref("icon")) || 21; if (points === icon) return; icon = points;
-  button.setImage_forState_(cls("UIImage").systemImageNamed_withConfiguration_("doc.on.clipboard", cls("UIImageSymbolConfiguration").configurationWithPointSize_(points)), 0);
+const width = () => pref("phrases") ? WIDTH * 2 : WIDTH;
+function draw() {                                // the pictures are made before they are needed, and again when a setting is changed
+  const points = Number(pref("icon")) || 21, key = points + " " + width(); if (key === icon) return; icon = key;
+  const put = (b, name) => b.setImage_forState_(cls("UIImage").systemImageNamed_withConfiguration_(name, cls("UIImageSymbolConfiguration").configurationWithPointSize_(points)), 0);
+  put(button, "doc.on.clipboard"); put(second, "text.bubble"); second.setHidden_(width() === WIDTH);
 }
 function listen(on) {
   const center = cls("NSNotificationCenter").defaultCenter(); center.removeObserver_(panel);
@@ -198,7 +207,7 @@ function listen(on) {
 }
 function spot([W, H]) {
   const x = W * (Number(pref("x")) || 50) / 100, y = H - (Number(pref("y")) || 46);
-  return [Math.max(0, Math.min(W - WIDTH, x - WIDTH / 2)), Math.min(H - HEIGHT, y - HEIGHT / 2), WIDTH, HEIGHT];
+  const w = width(); return [Math.max(0, Math.min(W - w, x - w / 2)), Math.min(H - HEIGHT, y - HEIGHT / 2), w, HEIGHT];
 }
 const below = ([x, y, w, h]) => [x, y + height, w, h], fits = ([W, H]) => !!pref("force") || H / W >= 1.9;       // (iPad, iPhone SE: keys down to the edge, no empty strip)
 function appear(scene, size) {

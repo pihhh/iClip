@@ -1,11 +1,81 @@
 {
   "id": "com.pihhh.clipkey",
   "name": "键盘剪贴板",
-  "version": "2.6",
+  "version": "2.7",
   "author": "pihhh，基于 34306 的 ClipLog",
   "section": "系统",
-  "description": "剪贴板历史（文字和图片），点键盘最底部的按钮打开，不用上滑手势。并自动点“允许粘贴”。",
+  "description": "剪贴板历史（文字和图片）和常用语，点键盘最底部的按钮打开，不用上滑手势。并自动点“允许粘贴”。",
   "prefs": [
+    {
+      "key": "phrases",
+      "title": "显示常用语按钮",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "phrase1",
+      "title": "常用语 1",
+      "kind": "text",
+      "default": ""
+    },
+    {
+      "key": "phrase2",
+      "title": "常用语 2",
+      "kind": "text",
+      "default": ""
+    },
+    {
+      "key": "phrase3",
+      "title": "常用语 3",
+      "kind": "text",
+      "default": ""
+    },
+    {
+      "key": "phrase4",
+      "title": "常用语 4",
+      "kind": "text",
+      "default": ""
+    },
+    {
+      "key": "phrase5",
+      "title": "常用语 5",
+      "kind": "text",
+      "default": ""
+    },
+    {
+      "key": "phrase6",
+      "title": "常用语 6",
+      "kind": "text",
+      "default": ""
+    },
+    {
+      "key": "phrase7",
+      "title": "常用语 7",
+      "kind": "text",
+      "default": ""
+    },
+    {
+      "key": "phrase8",
+      "title": "常用语 8",
+      "kind": "text",
+      "default": ""
+    },
+    {
+      "key": "phrase9",
+      "title": "常用语 9",
+      "kind": "text",
+      "default": ""
+    },
+    {
+      "key": "phrase10",
+      "title": "常用语 10",
+      "kind": "text",
+      "default": ""
+    },
+    {
+      "kind": "note",
+      "title": "填好后按键盘上的“完成”保存，留空的不显示。点剪贴板图标右边的按钮打开常用语，点一条就粘贴。常用语会占用当前剪贴板，但不进历史记录。请不要存密码。"
+    },
     {
       "key": "images",
       "title": "保存图片",
@@ -14,7 +84,7 @@
     },
     {
       "key": "paste",
-      "title": "点选后直接粘贴",
+      "title": "点选后直接粘贴（常用语也一样）",
       "kind": "switch",
       "default": true
     },
