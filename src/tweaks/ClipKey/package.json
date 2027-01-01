@@ -1,47 +1,19 @@
 {
   "id": "com.pihhh.clipkey",
-  "name": "键盘剪贴板图标",
-  "version": "1.1",
-  "author": "pihhh",
+  "name": "键盘剪贴板",
+  "version": "2.0",
+  "author": "pihhh，基于 34306 的 ClipLog",
   "section": "系统",
-  "description": "键盘弹出时在底部显示一个剪贴板图标，点一下打开 ClipLog 的拷贝记录，不用上滑。并关掉 ClipLog 的边缘上滑。需先打开 ClipLog。",
+  "description": "剪贴板历史（文字和图片）。点键盘最底部的按钮打开，不用上滑手势。",
   "prefs": [
-    {
-      "key": "x",
-      "title": "左右位置（%）",
-      "kind": "slider",
-      "default": 50,
-      "min": 5,
-      "max": 95,
-      "step": 1
-    },
-    {
-      "key": "y",
-      "title": "离屏幕底部（pt）",
-      "kind": "slider",
-      "default": 46,
-      "min": 24,
-      "max": 380,
-      "step": 2
-    },
-    {
-      "key": "size",
-      "title": "图标大小（pt）",
-      "kind": "slider",
-      "default": 40,
-      "min": 30,
-      "max": 60,
-      "step": 2
-    },
-    {
-      "key": "noswipe",
-      "title": "关掉右边缘的上滑",
-      "kind": "switch",
-      "default": true
-    },
-    {
-      "kind": "note",
-      "title": "图标挡住按键时，用前两项挪开。横屏和锁屏时不显示。"
-    }
+    { "key": "images", "title": "保存图片", "kind": "switch", "default": true },
+    { "key": "paste", "title": "点选后直接粘贴", "kind": "switch", "default": true },
+    { "key": "late", "title": "只在打开列表时保存（每次复制都弹“允许粘贴”时打开）", "kind": "switch", "default": false },
+    { "key": "x", "title": "按钮左右位置（%）", "kind": "slider", "default": 50, "min": 10, "max": 90, "step": 1 },
+    { "key": "y", "title": "按钮中心离屏幕底部的距离", "kind": "slider", "default": 46, "min": 20, "max": 400, "step": 1 },
+    { "key": "icon", "title": "图标大小", "kind": "slider", "default": 21, "min": 14, "max": 32, "step": 1 },
+    { "key": "force", "title": "键盘底部没有空白条的机型也显示", "kind": "switch", "default": false },
+    { "key": "items", "title": "保留条数", "kind": "slider", "default": 100, "min": 20, "max": 300, "step": 10 },
+    { "kind": "note", "title": "竖屏时，键盘弹出后按钮出现在地球键和麦克风之间。点条目即可粘贴，左滑可收藏或删除。除非 App 做了标记，复制的密码也会被保存。记录只存在本机。请关掉自带的 ClipLog，否则两个插件会各存一份。" }
   ]
 }
