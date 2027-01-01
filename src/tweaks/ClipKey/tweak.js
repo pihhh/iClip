@@ -181,7 +181,7 @@ const Panel = newClass("JinsbClipKeyPanel", "UIView", {
 // with the same curve. In the app switcher the keyboard stays on the card of its app, and nothing is told of it: there the switcher's
 // own gestures and transitions say when the button has to go, and when it may come back. Nothing asks all the time.
 const WIDTH = 60, HEIGHT = 40, EVENTS = ["UIKeyboardWillShowNotification", "UIKeyboardWillChangeFrameNotification", "UIKeyboardWillHideNotification"];
-let dock = null, button = null, shown = false, icon = 0, placed = "", moves = 0, looks = 0, height = 336, on = true, told = false, swiping = false, switcher = false;
+let dock = null, button = null, shown = false, icon = 0, placed = "", moves = 0, looks = 0, height = 336, on = true, told = false, swiping = false, switcher = false, leaving = 0;
 function make(scene) {                           // once, before the first keyboard: the button then shows without a delay
   if (dock) return; ready(scene);                // (the panel is the button's target)
   dock = cls("UIWindow").alloc().initWithWindowScene_(scene); dock.setWindowLevel_(1100); dock.setTag_(TAG); dock.setBackgroundColor_(color("clearColor")); dock.setHidden_(true);
@@ -218,7 +218,7 @@ function heard(note) {                           // the keyboard begins to move
   if (!docked || !allowed(size)) { vanish(docked || orientation() !== 1 ? 0 : seconds); return; }
   height = r[3]; appear(scene, size, seconds); lookIn(seconds + 0.4);
 }
-const allowed = size => on && !open && !swiping && !switcher && fits(size) && orientation() === 1 && !locked();
+const allowed = size => on && !open && !swiping && !switcher && Date.now() >= leaving && fits(size) && orientation() === 1 && !locked();
 function keyboardAt(s, [W, H]) {                 // on both sides, in the rows of letters: no small floating keyboard, no bar of an app
   const keyboard = app().systemUIScenesCoordinator().inputUISceneController(), display = s.displayIdentity();
   return [0.25, 0.75].every(x => keyboard.pointInScreenFixedCoordinateSpace_isInsideKeyboardContentOnDisplay_([W * x, H - 150], display));
@@ -231,14 +231,22 @@ function check() {                               // is the keyboard there, and m
 function lookIn(seconds) { const mine = ++looks; after(seconds, () => { if (mine === looks) safe("button", check); }); }
 
 // The app switcher. 2 is the switcher itself, 1 the Home Screen (Spotlight has a keyboard too), 3 an app.
-const SWITCHER = "SBFluidSwitcherViewController", goal = context => Number(context.toLayoutState().unlockedEnvironmentMode()) === 2;
-const watched = (selector, fn) => { if (!safe("switcher", () => hook(SWITCHER, selector, (self, orig, a, b) => { const r = orig(); safe("switcher", () => fn(b)); return r; }))) log("the switcher is not watched: " + selector); };
-watched("handleFluidSwitcherGestureManager:didBeginGesture:", () => { swiping = true; looks++; vanish(0); });
-watched("handleFluidSwitcherGestureManager:didEndGesture:", () => { swiping = false; lookIn(1.2); });      // (given up at once: no transition follows)
-watched("layoutStateTransitionCoordinator:transitionDidBeginWithTransitionContext:", context => { switcher = goal(context); if (switcher) { looks++; vanish(0); } });
-watched("layoutStateTransitionCoordinator:transitionDidEndWithTransitionContext:", context => {
+const SWITCHER = "SBFluidSwitcherViewController", SEARCH = "SBSpotlightMultiplexingViewController", goal = context => Number(context.toLayoutState().unlockedEnvironmentMode()) === 2;
+const watched = (name, selector, fn) => { if (!safe("watch", () => hook(name, selector, (self, orig, ...args) => { const r = orig(); safe(name, () => fn(...args)); return r; }))) log("not watched: " + name + " " + selector); };
+watched(SWITCHER, "handleFluidSwitcherGestureManager:didBeginGesture:", () => { swiping = true; looks++; vanish(0); });
+watched(SWITCHER, "handleFluidSwitcherGestureManager:didEndGesture:", () => { swiping = false; lookIn(1.2); });      // (given up at once: no transition follows)
+watched(SWITCHER, "layoutStateTransitionCoordinator:transitionDidBeginWithTransitionContext:", (from, context) => { switcher = goal(context); if (switcher) { looks++; vanish(0); } });
+watched(SWITCHER, "layoutStateTransitionCoordinator:transitionDidEndWithTransitionContext:", (from, context) => {
   if (context.isInterrupted()) return; swiping = false; switcher = goal(context); if (switcher) { looks++; vanish(0); } else lookIn(0.05);
 });
+// The search of the Home Screen: pulled down, it takes the keyboard along, and the word that the keyboard hides comes only when
+// all is over, about a second later. So the button goes as soon as the search begins to close, and is back if it stays open after all.
+function closing(how) { leaving = Date.now() + 2500; looks++; if (shown) log("the search closes: " + how); vanish(0); }
+watched(SEARCH, "viewWillDisappear:", () => closing("view"));
+watched("SBSearchPresenter", "_willDismissSearchAnimated:", () => closing("presenter"));
+watched(SEARCH, "viewWillAppear:", () => { leaving = 0; });
+watched(SEARCH, "viewDidAppear:", () => { leaving = 0; lookIn(0.3); });
+watched(SEARCH, "viewDidDisappear:", () => { leaving = 0; lookIn(1); });       // (an app opened from the search may have shown its keyboard meanwhile)
 // The lock: the button goes, and comes back if the keyboard is still there.
 for (const name of ["com.apple.springboard.lockstate", "com.apple.springboard.hasBlankedScreen"]) safe("lock", () => onPost(name, () => { if (!dock) return; safe("button", check); lookIn(0.6); }));
 onPrefs(() => { if (dock) safe("button", check); });
@@ -247,7 +255,7 @@ after(0.5, () => safe("button", () => { const scene = sceneNow(); if (scene) { m
 const now = () => safe("pasteboard", () => { seen = board().changeCount(); });
 now(); onPost("com.apple.pasteboard.notify.changed", () => { if (pref("late")) return; look(); lookAgain(seen, 0); });
 onSwitch(state => {
-  on = state; looks++; swiping = switcher = false; if (on) { now(); if (dock) { listen(true); lookIn(0.3); } return; }
+  on = state; looks++; swiping = switcher = false; leaving = 0; if (on) { now(); if (dock) { listen(true); lookIn(0.3); } return; }
   open = false; shown = false; moves++; if (window) window.setHidden_(true); if (dock) { listen(false); dock.setHidden_(true); }
 });
 
