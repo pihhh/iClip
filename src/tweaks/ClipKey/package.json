@@ -1,19 +1,96 @@
 {
   "id": "com.pihhh.clipkey",
   "name": "键盘剪贴板",
-  "version": "2.0",
+  "version": "2.1",
   "author": "pihhh，基于 34306 的 ClipLog",
   "section": "系统",
-  "description": "剪贴板历史（文字和图片）。点键盘最底部的按钮打开，不用上滑手势。",
+  "description": "剪贴板历史（文字和图片），点键盘最底部的按钮打开，不用上滑手势。并自动点“允许粘贴”。",
   "prefs": [
-    { "key": "images", "title": "保存图片", "kind": "switch", "default": true },
-    { "key": "paste", "title": "点选后直接粘贴", "kind": "switch", "default": true },
-    { "key": "late", "title": "只在打开列表时保存（每次复制都弹“允许粘贴”时打开）", "kind": "switch", "default": false },
-    { "key": "x", "title": "按钮左右位置（%）", "kind": "slider", "default": 50, "min": 10, "max": 90, "step": 1 },
-    { "key": "y", "title": "按钮中心离屏幕底部的距离", "kind": "slider", "default": 46, "min": 20, "max": 400, "step": 1 },
-    { "key": "icon", "title": "图标大小", "kind": "slider", "default": 21, "min": 14, "max": 32, "step": 1 },
-    { "key": "force", "title": "键盘底部没有空白条的机型也显示", "kind": "switch", "default": false },
-    { "key": "items", "title": "保留条数", "kind": "slider", "default": 100, "min": 20, "max": 300, "step": 10 },
-    { "kind": "note", "title": "竖屏时，键盘弹出后按钮出现在地球键和麦克风之间。点条目即可粘贴，左滑可收藏或删除。除非 App 做了标记，复制的密码也会被保存。记录只存在本机。请关掉自带的 ClipLog，否则两个插件会各存一份。" }
+    {
+      "key": "images",
+      "title": "保存图片",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "paste",
+      "title": "点选后直接粘贴",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "allow",
+      "title": "自动允许粘贴",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "invisible",
+      "title": "不显示“允许粘贴”弹窗",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "except",
+      "title": "例外App（用逗号隔开）",
+      "kind": "text",
+      "default": ""
+    },
+    {
+      "kind": "note",
+      "title": "自动点“允许粘贴”，对所有 App 都有效，App 读剪贴板时不会再问你。弹窗里出现例外名字时不自动点，建议填上密码管理和银行类 App 的名字。其他弹窗（定位、相机、照片等）一律不碰。"
+    },
+    {
+      "key": "late",
+      "title": "只在打开列表时保存",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "x",
+      "title": "按钮左右位置（%）",
+      "kind": "slider",
+      "default": 50,
+      "min": 10,
+      "max": 90,
+      "step": 1
+    },
+    {
+      "key": "y",
+      "title": "按钮中心离屏幕底部的距离",
+      "kind": "slider",
+      "default": 46,
+      "min": 20,
+      "max": 400,
+      "step": 1
+    },
+    {
+      "key": "icon",
+      "title": "图标大小",
+      "kind": "slider",
+      "default": 21,
+      "min": 14,
+      "max": 32,
+      "step": 1
+    },
+    {
+      "key": "force",
+      "title": "键盘底部没有空白条的机型也显示",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "items",
+      "title": "保留条数",
+      "kind": "slider",
+      "default": 100,
+      "min": 20,
+      "max": 300,
+      "step": 10
+    },
+    {
+      "kind": "note",
+      "title": "竖屏时，键盘弹出后按钮出现在地球键和麦克风之间。点条目即可粘贴，左滑可收藏或删除。除非 App 做了标记，复制的密码也会被保存。记录只存在本机。请关掉自带的 ClipLog，否则两个插件会各存一份。"
+    }
   ]
 }
